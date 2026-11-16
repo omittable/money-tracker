@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Money tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F3F6F8;--card:#fff;--ink:#14213D;--mute:#5B6B80;--line:#DCE3EA;--save:#12805C;--spend:#2563EB;--warn:#C2410C;--btn:#14213D;--btntext:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1624;--card:#17223A;--ink:#EAF0F7;--mute:#9AABC2;--line:#2A3858;--save:#3DD6A0;--spend:#6EA0FF;--warn:#FF9966;--btn:#EAF0F7;--btntext:#0E1624;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1624;--card:#17223A;--ink:#EAF0F7;--mute:#9AABC2;--line:#2A3858;--save:#3DD6A0;--spend:#6EA0FF;--warn:#FF9966;--btn:#EAF0F7;--btntext:#0E1624;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
+main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
+h1,.num{font-family:Sora,system-ui,sans-serif}
+h1{font-size:20px;margin:0 0 16px}
+h2{font-size:15px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.jars{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.jar small{display:block;color:var(--mute);font-size:13px}
+.jar .num{font-size:24px;font-weight:700;margin-top:4px;word-break:break-word}
+.jar.save .num{color:var(--save)}
+.jar.spend .num{color:var(--spend)}
+.jar.over .num{color:var(--warn)}
+.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--line);margin-top:14px}
+.bar i{display:block;height:100%;transition:width .3s}
+#barS{background:var(--save)}#barP{background:var(--spend)}
+.stats{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
+.seg button{padding:10px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font:inherit;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--btn);color:var(--btntext);border-color:var(--btn)}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--spend);outline-offset:2px}
+.go{width:100%;margin-top:14px;padding:12px;border:0;border-radius:10px;background:var(--btn);color:var(--btntext);font:inherit;font-weight:600;cursor:pointer}
+.hint{color:var(--mute);font-size:13px;margin:8px 0 0;min-height:18px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .n{font-weight:600;word-break:break-word}
+.row small{color:var(--mute);display:block;font-size:12px}
+.row .a{text-align:right;white-space:nowrap}
+.inc{color:var(--save)}.exp{color:var(--ink)}
+.rm{background:none;border:0;color:var(--mute);font:inherit;font-size:12px;cursor:pointer;padding:2px 0}
+.empty{color:var(--mute);margin:0;font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Money tracker</h1>
+
+  <section class="card">
+    <div class="jars">
+      <div class="jar spend" id="jarP"><small>Spendable</small><div class="num" id="spendable">₱0.00</div></div>
+      <div class="jar save"><small>Savings</small><div class="num" id="savings">₱0.00</div></div>
+    </div>
+    <div class="bar" aria-hidden="true"><i id="barS" style="width:0"></i><i id="barP" style="width:0"></i></div>
+    <div class="stats"><span id="earned">Earned this month: ₱0.00</span><span id="spent">Spent: ₱0.00</span></div>
+  </section>
+
+  <section class="card">
+    <h2>Add entry</h2>
+    <div class="seg">
+      <button type="button" id="tInc" aria-pressed="true">Income</button>
+      <button type="button" id="tExp" aria-pressed="false">Expense</button>
+    </div>
+    <label for="amt">Amount (₱)</label>
+    <input id="amt" type="text" inputmode="decimal" placeholder="500">
+    <label for="note">Note</label>
+    <input id="note" type="text" maxlength="60" placeholder="Tutoring session, Valorant skin, load…">
+    <p class="hint" id="preview"></p>
+    <button type="button" class="go" id="add">Add income</button>
+    <label for="pct">Save this % of every income</label>
+    <input id="pct" type="text" inputmode="numeric" value="50">
+    <p class="hint">Changing this only affects income you add from now on.</p>
+  </section>
+
+  <section class="card">
+    <h2>Recent entries</h2>
+    <div id="list"></div>
+  </section>
+</main>
+
+<script>
+const KEY = 'money-tracker-v1';
+let state = { pct: 50, entries: [] };
+let type = 'income';
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw) state = Object.assign(state, JSON.parse(raw));
+} catch (e) {}
+
+const $ = id => document.getElementById(id);
+const peso = n => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
+const r2 = n => Math.round(n * 100) / 100;
+function today() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function parseAmt() { return r2(parseFloat(String($('amt').value).replace(/,/g, ''))); }
+function getPct() {
+  const p = parseFloat($('pct').value);
+  return isNaN(p) ? 50 : Math.min(100, Math.max(0, p));
+}
+
+function render() {
+  let save = 0, spend = 0, earned = 0, spent = 0;
+  const month = today().slice(0, 7);
+  state.entries.forEach(e => {
+    if (e.type === 'income') {
+      save += e.saveAmt;
+      spend += e.amount - e.saveAmt;
+      if (e.date.startsWith(month)) earned += e.amount;
+    } else {
+      spend -= e.amount;
+      if (e.date.startsWith(month)) spent += e.amount;
+    }
+  });
+  $('spendable').textContent = peso(spend);
+  $('savings').textContent = peso(save);
+  $('jarP').classList.toggle('over', spend < 0);
+  $('earned').textContent = 'Earned this month: ' + peso(earned);
+  $('spent').textContent = 'Spent: ' + peso(spent);
+  const sp = Math.max(spend, 0), total = save + sp;
+  $('barS').style.width = total > 0 ? (save / total * 100) + '%' : '0';
+  $('barP').style.width = total > 0 ? (sp / total * 100) + '%' : '0';
+
+  const list = $('list');
+  list.textContent = '';
+  if (!state.entries.length) {
+    const p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = 'Nothing yet. Add your first income or expense above.';
+    list.appendChild(p);
+    return;
+  }
+  state.entries.slice().reverse().slice(0, 30).forEach(e => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const left = document.createElement('div');
+    const n = document.createElement('div');
+    n.className = 'n';
+    n.textContent = e.note || (e.type === 'income' ? 'Income' : 'Expense');
+    const s = document.createElement('small');
+    s.textContent = e.date + (e.type === 'income' ? ' · ' + peso(e.saveAmt) + ' saved' : '');
+    left.append(n, s);
+    const right = document.createElement('div');
+    right.className = 'a';
+    const a = document.createElement('div');
+    a.className = e.type === 'income' ? 'inc' : 'exp';
+    a.textContent = (e.type === 'income' ? '+' : '−') + peso(e.amount);
+    const rm = document.createElement('button');
+    rm.className = 'rm';
+    rm.textContent = 'Remove';
+    rm.onclick = () => { state.entries = state.entries.filter(x => x.id !== e.id); persist(); render(); };
+    right.append(a, rm);
+    row.append(left, right);
+    list.appendChild(row);
+  });
+}
+
+function updatePreview() {
+  const amt = parseAmt();
+  const el = $('preview');
+  if (type === 'income' && amt > 0) {
+    const sv = r2(amt * getPct() / 100);
+    el.textContent = peso(sv) + ' goes to savings, ' + peso(r2(amt - sv)) + ' is yours to spend.';
+  } else {
+    el.textContent = '';
+  }
+}
+
+function setType(t) {
+  type = t;
+  $('tInc').setAttribute('aria-pressed', t === 'income');
+  $('tExp').setAttribute('aria-pressed', t === 'expense');
+  $('add').textContent = t === 'income' ? 'Add income' : 'Add expense';
+  updatePreview();
+}
+
+$('tInc').onclick = () => setType('income');
+$('tExp').onclick = () => setType('expense');
+$('amt').oninput = updatePreview;
+$('pct').oninput = () => { state.pct = getPct(); persist(); updatePreview(); };
+
+$('add').onclick = () => {
+  const amt = parseAmt();
+  if (!(amt > 0)) { $('preview').textContent = 'Enter an amount greater than 0.'; return; }
+  const entry = {
+    id: Date.now() + Math.random(),
+    type, amount: amt,
+    note: $('note').value.trim(),
+    date: today(),
+    saveAmt: type === 'income' ? r2(amt * getPct() / 100) : 0
+  };
+  state.entries.push(entry);
+  persist();
+  $('amt').value = '';
+  $('note').value = '';
+  updatePreview();
+  render();
+};
+
+$('pct').value = state.pct;
+render();
+</script>
+</body>
+</html>
