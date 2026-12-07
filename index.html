@@ -3,207 +3,397 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Money tracker</title>
+<title>Weekly allowance</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F3F6F8;--card:#fff;--ink:#14213D;--mute:#5B6B80;--line:#DCE3EA;--save:#12805C;--spend:#2563EB;--warn:#C2410C;--btn:#14213D;--btntext:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1624;--card:#17223A;--ink:#EAF0F7;--mute:#9AABC2;--line:#2A3858;--save:#3DD6A0;--spend:#6EA0FF;--warn:#FF9966;--btn:#EAF0F7;--btntext:#0E1624;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0E1624;--card:#17223A;--ink:#EAF0F7;--mute:#9AABC2;--line:#2A3858;--save:#3DD6A0;--spend:#6EA0FF;--warn:#FF9966;--btn:#EAF0F7;--btntext:#0E1624;color-scheme:dark}
+:root{--bg:#F3F6F8;--card:#fff;--ink:#14213D;--mute:#5B6B80;--line:#DCE3EA;--ok:#12805C;--warn:#C2410C;--btn:#14213D;--btntext:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1624;--card:#17223A;--ink:#EAF0F7;--mute:#9AABC2;--line:#2A3858;--ok:#3DD6A0;--warn:#FF9966;--btn:#EAF0F7;--btntext:#0E1624;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1624;--card:#17223A;--ink:#EAF0F7;--mute:#9AABC2;--line:#2A3858;--ok:#3DD6A0;--warn:#FF9966;--btn:#EAF0F7;--btntext:#0E1624;color-scheme:dark}
+[hidden]{display:none!important}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.45}
 main{max-width:520px;margin:0 auto;padding:20px 16px 48px}
 h1,.num{font-family:Sora,system-ui,sans-serif}
-h1{font-size:20px;margin:0 0 16px}
+h1{font-size:20px;margin:0}
 h2{font-size:15px;margin:0 0 12px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:16px}
+.st{font-size:12px;color:var(--mute);text-align:right}
+.st.err{color:var(--warn)}
+.link{background:none;border:0;color:var(--mute);text-decoration:underline;font:inherit;font-size:12px;cursor:pointer;padding:0;margin-left:8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
-.jars{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.jar small{display:block;color:var(--mute);font-size:13px}
-.jar .num{font-size:24px;font-weight:700;margin-top:4px;word-break:break-word}
-.jar.save .num{color:var(--save)}
-.jar.spend .num{color:var(--spend)}
-.jar.over .num{color:var(--warn)}
-.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--line);margin-top:14px}
-.bar i{display:block;height:100%;transition:width .3s}
-#barS{background:var(--save)}#barP{background:var(--spend)}
-.stats{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:10px}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px}
-.seg button{padding:10px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;font:inherit;cursor:pointer}
-.seg button[aria-pressed="true"]{background:var(--btn);color:var(--btntext);border-color:var(--btn)}
+.big small{display:block;color:var(--mute);font-size:13px}
+.big .num{font-size:38px;font-weight:700;margin:2px 0;color:var(--ok);word-break:break-word}
+.big.over .num{color:var(--warn)}
+.bar{height:10px;border-radius:6px;overflow:hidden;background:var(--line);margin-top:12px}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.big.over .bar i{background:var(--warn)}
+.stats{display:flex;justify-content:space-between;color:var(--mute);font-size:13px;margin-top:10px;gap:8px}
+.tip{margin:10px 0 0;font-size:14px}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 input{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
-input:focus-visible,button:focus-visible{outline:2px solid var(--spend);outline-offset:2px}
+input:focus-visible,button:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
 .go{width:100%;margin-top:14px;padding:12px;border:0;border-radius:10px;background:var(--btn);color:var(--btntext);font:inherit;font-weight:600;cursor:pointer}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .hint{color:var(--mute);font-size:13px;margin:8px 0 0;min-height:18px}
+.hint.err{color:var(--warn)}
 .row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .row .n{font-weight:600;word-break:break-word}
 .row small{color:var(--mute);display:block;font-size:12px}
 .row .a{text-align:right;white-space:nowrap}
-.inc{color:var(--save)}.exp{color:var(--ink)}
 .rm{background:none;border:0;color:var(--mute);font:inherit;font-size:12px;cursor:pointer;padding:2px 0}
 .empty{color:var(--mute);margin:0;font-size:14px}
 </style>
 </head>
 <body>
 <main>
-  <h1>Money tracker</h1>
 
-  <section class="card">
-    <div class="jars">
-      <div class="jar spend" id="jarP"><small>Spendable</small><div class="num" id="spendable">₱0.00</div></div>
-      <div class="jar save"><small>Savings</small><div class="num" id="savings">₱0.00</div></div>
+  <section id="login" hidden>
+    <h1 style="margin-bottom:16px">Weekly allowance</h1>
+    <div class="card">
+      <h2>Sign in</h2>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" autocapitalize="none">
+      <label for="pw">Password</label>
+      <input id="pw" type="password" autocomplete="current-password">
+      <p class="hint" id="loginMsg"></p>
+      <button type="button" class="go" id="signIn">Sign in</button>
     </div>
-    <div class="bar" aria-hidden="true"><i id="barS" style="width:0"></i><i id="barP" style="width:0"></i></div>
-    <div class="stats"><span id="earned">Earned this month: ₱0.00</span><span id="spent">Spent: ₱0.00</span></div>
   </section>
 
-  <section class="card">
-    <h2>Add entry</h2>
-    <div class="seg">
-      <button type="button" id="tInc" aria-pressed="true">Income</button>
-      <button type="button" id="tExp" aria-pressed="false">Expense</button>
+  <section id="app" hidden>
+    <div class="top">
+      <h1>Weekly allowance</h1>
+      <div class="st"><span id="status"></span><button type="button" class="link" id="signOut">Sign out</button></div>
     </div>
-    <label for="amt">Amount (₱)</label>
-    <input id="amt" type="text" inputmode="decimal" placeholder="500">
-    <label for="note">Note</label>
-    <input id="note" type="text" maxlength="60" placeholder="Tutoring session, Valorant skin, load…">
-    <p class="hint" id="preview"></p>
-    <button type="button" class="go" id="add">Add income</button>
-    <label for="pct">Save this % of every income</label>
-    <input id="pct" type="text" inputmode="numeric" value="50">
-    <p class="hint">Changing this only affects income you add from now on.</p>
-  </section>
 
-  <section class="card">
-    <h2>Recent entries</h2>
-    <div id="list"></div>
+    <section class="card big" id="big">
+      <small>Left this week</small>
+      <div class="num" id="left">₱0.00</div>
+      <small id="of">Set your allowance below to begin</small>
+      <div class="bar" aria-hidden="true"><i id="fill"></i></div>
+      <div class="stats"><span id="spent">Spent: ₱0.00</span><span id="range"></span></div>
+      <p class="tip" id="tip"></p>
+    </section>
+
+    <section class="card">
+      <h2>Add expense</h2>
+      <label for="amt">Amount (₱)</label>
+      <input id="amt" type="text" inputmode="decimal" placeholder="150">
+      <label for="note">What was it?</label>
+      <input id="note" type="text" maxlength="60" placeholder="Lunch, load, Valorant points…">
+      <p class="hint" id="msg"></p>
+      <button type="button" class="go" id="add">Add expense</button>
+    </section>
+
+    <section class="card">
+      <h2>Allowance</h2>
+      <label for="allow">Amount (₱)</label>
+      <input id="allow" type="text" inputmode="decimal" placeholder="1500">
+      <div class="two">
+        <button type="button" class="go" id="newWeek">Start new week</button>
+        <button type="button" class="go alt" id="topUp">Add to this week</button>
+      </div>
+      <p class="hint" id="allowMsg">“Start new week” resets your spending. “Add to this week” is for extra money mid-week.</p>
+    </section>
+
+    <section class="card">
+      <h2>This week’s expenses</h2>
+      <div id="list"></div>
+    </section>
+
+    <section class="card" id="histCard" hidden>
+      <h2>Past weeks</h2>
+      <div id="hist"></div>
+    </section>
   </section>
 </main>
 
 <script>
-const KEY = 'money-tracker-v1';
-let state = { pct: 50, entries: [] };
-let type = 'income';
-try {
-  const raw = localStorage.getItem(KEY);
-  if (raw) state = Object.assign(state, JSON.parse(raw));
-} catch (e) {}
+const SB = 'https://ezykjbhqjuktpgjpdela.supabase.co';
+const PUB = 'sb_publishable_5dJnampk11HjymLr3q63dA_PbGOW_tP';
+const KEY = 'weekly-allowance-v2';
+const SKEY = 'weekly-allowance-session';
+
+const blank = () => ({ allowance: 0, start: null, entries: [], history: [], updatedAt: 0 });
+const hasData = s => !!(s && (s.start || (s.entries && s.entries.length) || (s.history && s.history.length)));
+
+let state = blank();
+try { const raw = localStorage.getItem(KEY); if (raw) state = Object.assign(blank(), JSON.parse(raw)); } catch (e) {}
+let session = null;
+try { session = JSON.parse(localStorage.getItem(SKEY)); } catch (e) {}
 
 const $ = id => document.getElementById(id);
 const peso = n => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(n);
 const r2 = n => Math.round(n * 100) / 100;
-function today() {
-  const d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const pad = n => String(n).padStart(2, '0');
+function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function toDate(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+function daysBetween(a, b) { return Math.round((toDate(b) - toDate(a)) / 86400000); }
+function nice(s) { return toDate(s).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }); }
+function parse(id) { return r2(parseFloat(String($(id).value).replace(/,/g, ''))); }
+const totalSpent = () => r2(state.entries.reduce((s, e) => s + e.amount, 0));
+function persistLocal() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+/* ---------- Supabase (plain fetch, no library) ---------- */
+function saveSession(s) {
+  session = s;
+  try { s ? localStorage.setItem(SKEY, JSON.stringify(s)) : localStorage.removeItem(SKEY); } catch (e) {}
 }
-function persist() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
-function parseAmt() { return r2(parseFloat(String($('amt').value).replace(/,/g, ''))); }
-function getPct() {
-  const p = parseFloat($('pct').value);
-  return isNaN(p) ? 50 : Math.min(100, Math.max(0, p));
+async function authCall(grant, body) {
+  const r = await fetch(SB + '/auth/v1/token?grant_type=' + grant, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: PUB },
+    body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(j.error_description || j.msg || j.message || 'Request failed');
+    err.status = r.status; err.auth = true;
+    throw err;
+  }
+  return { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, user_id: j.user.id, email: j.user.email };
+}
+async function getToken() {
+  if (session.expires_at - 60000 < Date.now()) {
+    saveSession(await authCall('refresh_token', { refresh_token: session.refresh_token }));
+  }
+  return session.access_token;
+}
+async function api(path, opts) {
+  opts = opts || {};
+  const t = await getToken();
+  const r = await fetch(SB + '/rest/v1/' + path, Object.assign({}, opts, {
+    headers: Object.assign({ apikey: PUB, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, opts.headers || {})
+  }));
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const e = new Error(j.message || ('Error ' + r.status));
+    e.status = r.status; e.code = j.code;
+    throw e;
+  }
+  return r.json().catch(() => null);
+}
+async function pull() {
+  const rows = await api('app_data?select=data&user_id=eq.' + session.user_id);
+  return rows && rows[0] ? rows[0].data : null;
+}
+async function push() {
+  await api('app_data?on_conflict=user_id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: session.user_id, data: state, updated_at: new Date().toISOString() })
+  });
 }
 
-function render() {
-  let save = 0, spend = 0, earned = 0, spent = 0;
-  const month = today().slice(0, 7);
-  state.entries.forEach(e => {
-    if (e.type === 'income') {
-      save += e.saveAmt;
-      spend += e.amount - e.saveAmt;
-      if (e.date.startsWith(month)) earned += e.amount;
-    } else {
-      spend -= e.amount;
-      if (e.date.startsWith(month)) spent += e.amount;
+/* ---------- Sync logic ---------- */
+let dirty = false, pushTimer = null;
+function setStatus(text, isErr) {
+  $('status').textContent = text;
+  $('status').className = isErr ? 'st err' : '';
+}
+function handleErr(e) {
+  if (e.auth && (e.status === 400 || e.status === 401)) { doSignOut('Session expired. Please sign in again.'); return; }
+  if (e instanceof TypeError) { setStatus('Offline: saved on this device', true); return; }
+  if (e.status === 404 || e.code === 'PGRST205') { setStatus('Database table missing. Re-run the SQL step in Supabase.', true); return; }
+  setStatus('Sync problem: ' + e.message, true);
+}
+function schedulePush() {
+  dirty = true;
+  setStatus('Saving…');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    if (!session) return;
+    try { await push(); dirty = false; setStatus('Synced ✓'); } catch (e) { handleErr(e); }
+  }, 600);
+}
+async function sync() {
+  if (!session) return;
+  setStatus('Syncing…');
+  try {
+    const remote = await pull();
+    const rT = remote ? (remote.updatedAt || 0) : 0;
+    if (remote && rT > (state.updatedAt || 0)) {
+      state = Object.assign(blank(), remote);
+      persistLocal();
+      render();
+    } else if (!remote || dirty || (state.updatedAt || 0) > rT || (hasData(state) && !hasData(remote))) {
+      if (hasData(state) && !state.updatedAt) { state.updatedAt = Date.now(); persistLocal(); }
+      await push();
+      dirty = false;
     }
-  });
-  $('spendable').textContent = peso(spend);
-  $('savings').textContent = peso(save);
-  $('jarP').classList.toggle('over', spend < 0);
-  $('earned').textContent = 'Earned this month: ' + peso(earned);
+    setStatus('Synced ✓');
+  } catch (e) { handleErr(e); }
+}
+function commit() {
+  state.updatedAt = Date.now();
+  persistLocal();
+  render();
+  schedulePush();
+}
+
+/* ---------- Login / logout ---------- */
+function showApp(on) {
+  $('app').hidden = !on;
+  $('login').hidden = on;
+}
+$('signIn').onclick = async () => {
+  const email = $('email').value.trim(), password = $('pw').value;
+  const msg = $('loginMsg');
+  msg.className = 'hint';
+  if (!email || !password) { msg.className = 'hint err'; msg.textContent = 'Enter your email and password.'; return; }
+  msg.textContent = 'Signing in…';
+  try {
+    saveSession(await authCall('password', { email: email, password: password }));
+    $('pw').value = '';
+    msg.textContent = '';
+    showApp(true);
+    render();
+    sync();
+  } catch (e) {
+    msg.className = 'hint err';
+    msg.textContent = e instanceof TypeError ? 'Can’t reach Supabase. Check your connection.' : (e.status === 400 ? 'Wrong email or password.' : e.message);
+  }
+};
+$('pw').addEventListener('keydown', e => { if (e.key === 'Enter') $('signIn').click(); });
+function doSignOut(message) {
+  saveSession(null);
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  state = blank();
+  dirty = false;
+  showApp(false);
+  const msg = $('loginMsg');
+  msg.className = message ? 'hint err' : 'hint';
+  msg.textContent = message || '';
+}
+$('signOut').onclick = () => doSignOut('');
+
+/* ---------- Rendering ---------- */
+function render() {
+  const spent = totalSpent();
+  const left = r2(state.allowance - spent);
+  const over = left < 0;
+  $('left').textContent = peso(left);
+  $('big').classList.toggle('over', over);
   $('spent').textContent = 'Spent: ' + peso(spent);
-  const sp = Math.max(spend, 0), total = save + sp;
-  $('barS').style.width = total > 0 ? (save / total * 100) + '%' : '0';
-  $('barP').style.width = total > 0 ? (sp / total * 100) + '%' : '0';
+  $('fill').style.width = state.allowance > 0 ? Math.min(100, spent / state.allowance * 100) + '%' : '0';
+
+  if (!state.start) {
+    $('of').textContent = 'Set your allowance below to begin';
+    $('range').textContent = '';
+    $('tip').textContent = '';
+  } else {
+    $('of').textContent = 'of ' + peso(state.allowance) + ' allowance';
+    const daysLeft = 7 - daysBetween(state.start, today());
+    $('range').textContent = 'Week of ' + nice(state.start);
+    if (over) $('tip').textContent = 'You are ' + peso(-left) + ' over your allowance.';
+    else if (daysLeft <= 0) $('tip').textContent = 'This week is over. Start a new week below.';
+    else $('tip').textContent = 'About ' + peso(r2(left / daysLeft)) + ' per day for the next ' + daysLeft + (daysLeft === 1 ? ' day.' : ' days.');
+  }
 
   const list = $('list');
   list.textContent = '';
   if (!state.entries.length) {
     const p = document.createElement('p');
     p.className = 'empty';
-    p.textContent = 'Nothing yet. Add your first income or expense above.';
+    p.textContent = 'No expenses yet this week.';
     list.appendChild(p);
-    return;
+  } else {
+    state.entries.slice().reverse().forEach(e => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const l = document.createElement('div');
+      const n = document.createElement('div');
+      n.className = 'n';
+      n.textContent = e.note || 'Expense';
+      const s = document.createElement('small');
+      s.textContent = nice(e.date);
+      l.append(n, s);
+      const r = document.createElement('div');
+      r.className = 'a';
+      const a = document.createElement('div');
+      a.textContent = '−' + peso(e.amount);
+      const rm = document.createElement('button');
+      rm.className = 'rm';
+      rm.textContent = 'Remove';
+      rm.onclick = () => { state.entries = state.entries.filter(x => x.id !== e.id); commit(); };
+      r.append(a, rm);
+      row.append(l, r);
+      list.appendChild(row);
+    });
   }
-  state.entries.slice().reverse().slice(0, 30).forEach(e => {
+
+  $('histCard').hidden = !state.history.length;
+  const hist = $('hist');
+  hist.textContent = '';
+  state.history.slice().reverse().slice(0, 8).forEach(h => {
     const row = document.createElement('div');
     row.className = 'row';
-    const left = document.createElement('div');
-    const n = document.createElement('div');
-    n.className = 'n';
-    n.textContent = e.note || (e.type === 'income' ? 'Income' : 'Expense');
+    const l = document.createElement('div');
+    l.className = 'n';
+    l.textContent = 'Week of ' + nice(h.start);
+    const r = document.createElement('div');
+    r.className = 'a';
+    const kept = r2(h.allowance - h.spent);
+    r.textContent = peso(h.spent) + ' of ' + peso(h.allowance);
     const s = document.createElement('small');
-    s.textContent = e.date + (e.type === 'income' ? ' · ' + peso(e.saveAmt) + ' saved' : '');
-    left.append(n, s);
-    const right = document.createElement('div');
-    right.className = 'a';
-    const a = document.createElement('div');
-    a.className = e.type === 'income' ? 'inc' : 'exp';
-    a.textContent = (e.type === 'income' ? '+' : '−') + peso(e.amount);
-    const rm = document.createElement('button');
-    rm.className = 'rm';
-    rm.textContent = 'Remove';
-    rm.onclick = () => { state.entries = state.entries.filter(x => x.id !== e.id); persist(); render(); };
-    right.append(a, rm);
-    row.append(left, right);
-    list.appendChild(row);
+    s.textContent = kept >= 0 ? peso(kept) + ' left over' : peso(-kept) + ' over';
+    r.appendChild(s);
+    row.append(l, r);
+    hist.appendChild(row);
   });
 }
 
-function updatePreview() {
-  const amt = parseAmt();
-  const el = $('preview');
-  if (type === 'income' && amt > 0) {
-    const sv = r2(amt * getPct() / 100);
-    el.textContent = peso(sv) + ' goes to savings, ' + peso(r2(amt - sv)) + ' is yours to spend.';
-  } else {
-    el.textContent = '';
-  }
-}
-
-function setType(t) {
-  type = t;
-  $('tInc').setAttribute('aria-pressed', t === 'income');
-  $('tExp').setAttribute('aria-pressed', t === 'expense');
-  $('add').textContent = t === 'income' ? 'Add income' : 'Add expense';
-  updatePreview();
-}
-
-$('tInc').onclick = () => setType('income');
-$('tExp').onclick = () => setType('expense');
-$('amt').oninput = updatePreview;
-$('pct').oninput = () => { state.pct = getPct(); persist(); updatePreview(); };
-
+/* ---------- Actions ---------- */
 $('add').onclick = () => {
-  const amt = parseAmt();
-  if (!(amt > 0)) { $('preview').textContent = 'Enter an amount greater than 0.'; return; }
-  const entry = {
-    id: Date.now() + Math.random(),
-    type, amount: amt,
-    note: $('note').value.trim(),
-    date: today(),
-    saveAmt: type === 'income' ? r2(amt * getPct() / 100) : 0
-  };
-  state.entries.push(entry);
-  persist();
+  const amt = parse('amt');
+  if (!(amt > 0)) { $('msg').textContent = 'Enter an amount greater than 0.'; return; }
+  if (!state.start) { $('msg').textContent = 'Set your allowance first, below.'; return; }
+  state.entries.push({ id: Date.now() + Math.random(), amount: amt, note: $('note').value.trim(), date: today() });
   $('amt').value = '';
   $('note').value = '';
-  updatePreview();
-  render();
+  $('msg').textContent = '';
+  commit();
 };
 
-$('pct').value = state.pct;
-render();
+let armed = false, armTimer = null;
+function disarm() { armed = false; clearTimeout(armTimer); $('newWeek').textContent = 'Start new week'; }
+$('newWeek').onclick = () => {
+  const amt = parse('allow');
+  if (!(amt > 0)) { $('allowMsg').textContent = 'Enter your allowance amount first.'; return; }
+  if (state.start && !armed) {
+    armed = true;
+    $('newWeek').textContent = 'Tap again to confirm';
+    $('allowMsg').textContent = 'This closes the current week and resets your spending.';
+    armTimer = setTimeout(disarm, 4000);
+    return;
+  }
+  if (state.start) state.history.push({ start: state.start, allowance: state.allowance, spent: totalSpent() });
+  state.allowance = amt;
+  state.start = today();
+  state.entries = [];
+  $('allow').value = '';
+  disarm();
+  $('allowMsg').textContent = 'New week started.';
+  commit();
+};
+$('topUp').onclick = () => {
+  const amt = parse('allow');
+  if (!(amt > 0)) { $('allowMsg').textContent = 'Enter an amount first.'; return; }
+  state.allowance = r2(state.allowance + amt);
+  if (!state.start) state.start = today();
+  $('allow').value = '';
+  $('allowMsg').textContent = 'Added ' + peso(amt) + ' to this week.';
+  commit();
+};
+
+/* ---------- Start ---------- */
+window.addEventListener('online', () => { if (session) sync(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !dirty) sync(); });
+
+if (session) { showApp(true); render(); sync(); } else { showApp(false); }
 </script>
 </body>
 </html>
