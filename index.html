@@ -45,6 +45,9 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ok);outline-off
 .row .a{text-align:right;white-space:nowrap}
 .rm{background:none;border:0;color:var(--mute);font:inherit;font-size:12px;cursor:pointer;padding:2px 0}
 .empty{color:var(--mute);margin:0;font-size:14px}
+.ask{background:var(--warn)!important;color:#fff!important;border-color:var(--warn)!important;font-weight:600}
+.rm.ask,.link.ask{background:none!important;color:var(--warn)!important;text-decoration:none}
+.date{font-size:13px;color:var(--mute);margin-top:2px}
 </style>
 </head>
 <body>
@@ -65,7 +68,7 @@ input:focus-visible,button:focus-visible{outline:2px solid var(--ok);outline-off
 
   <section id="app" hidden>
     <div class="top">
-      <h1>Weekly allowance</h1>
+      <div><h1>Weekly allowance</h1><div class="date" id="today"></div></div>
       <div class="st"><span id="status"></span><button type="button" class="link" id="signOut">Sign out</button></div>
     </div>
 
@@ -132,6 +135,8 @@ const pad = n => String(n).padStart(2, '0');
 function today() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
 function toDate(s) { const p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
 function daysBetween(a, b) { return Math.round((toDate(b) - toDate(a)) / 86400000); }
+let lastDay = '';
+function niceDay(s) { return toDate(s).toLocaleDateString('en-PH', { weekday: 'short', month: 'short', day: 'numeric' }); }
 function nice(s) { return toDate(s).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }); }
 function parse(id) { return r2(parseFloat(String($(id).value).replace(/,/g, ''))); }
 const totalSpent = () => r2(state.entries.reduce((s, e) => s + e.amount, 0));
@@ -268,13 +273,16 @@ function doSignOut(message) {
   msg.className = message ? 'hint err' : 'hint';
   msg.textContent = message || '';
 }
-$('signOut').onclick = () => doSignOut('');
 
 /* ---------- Rendering ---------- */
 function render() {
   const spent = totalSpent();
   const left = r2(state.allowance - spent);
   const over = left < 0;
+  let tl = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' });
+  if (state.start) { const d = daysBetween(state.start, today()) + 1; tl += d <= 7 ? ' · Day ' + d + ' of 7' : ' · Week ended'; }
+  $('today').textContent = tl;
+  lastDay = today();
   $('left').textContent = peso(left);
   $('big').classList.toggle('over', over);
   $('spent').textContent = 'Spent: ' + peso(spent);
@@ -309,7 +317,7 @@ function render() {
       n.className = 'n';
       n.textContent = e.note || 'Expense';
       const s = document.createElement('small');
-      s.textContent = nice(e.date);
+      s.textContent = niceDay(e.date);
       l.append(n, s);
       const r = document.createElement('div');
       r.className = 'a';
@@ -318,7 +326,7 @@ function render() {
       const rm = document.createElement('button');
       rm.className = 'rm';
       rm.textContent = 'Remove';
-      rm.onclick = () => { state.entries = state.entries.filter(x => x.id !== e.id); commit(); };
+      confirmable(rm, null, () => 'Sure? Tap again', () => { state.entries = state.entries.filter(x => x.id !== e.id); commit(); });
       r.append(a, rm);
       row.append(l, r);
       list.appendChild(row);
@@ -346,50 +354,75 @@ function render() {
   });
 }
 
-/* ---------- Actions ---------- */
-$('add').onclick = () => {
-  const amt = parse('amt');
-  if (!(amt > 0)) { $('msg').textContent = 'Enter an amount greater than 0.'; return; }
-  if (!state.start) { $('msg').textContent = 'Set your allowance first, below.'; return; }
-  state.entries.push({ id: Date.now() + Math.random(), amount: amt, note: $('note').value.trim(), date: today() });
-  $('amt').value = '';
-  $('note').value = '';
-  $('msg').textContent = '';
-  commit();
-};
+/* ---------- Actions (each one asks "are you sure?" first) ---------- */
+function confirmable(btn, check, ask, action) {
+  const orig = btn.textContent;
+  let armed = false, timer = null;
+  function reset() { armed = false; clearTimeout(timer); btn.textContent = orig; btn.classList.remove('ask'); }
+  btn.addEventListener('click', () => {
+    if (!armed) {
+      if (check && !check()) return;
+      armed = true;
+      btn.textContent = ask();
+      btn.classList.add('ask');
+      timer = setTimeout(reset, 4000);
+      return;
+    }
+    reset();
+    action();
+  });
+  return reset;
+}
 
-let armed = false, armTimer = null;
-function disarm() { armed = false; clearTimeout(armTimer); $('newWeek').textContent = 'Start new week'; }
-$('newWeek').onclick = () => {
-  const amt = parse('allow');
-  if (!(amt > 0)) { $('allowMsg').textContent = 'Enter your allowance amount first.'; return; }
-  if (state.start && !armed) {
-    armed = true;
-    $('newWeek').textContent = 'Tap again to confirm';
-    $('allowMsg').textContent = 'This closes the current week and resets your spending.';
-    armTimer = setTimeout(disarm, 4000);
-    return;
-  }
-  if (state.start) state.history.push({ start: state.start, allowance: state.allowance, spent: totalSpent() });
-  state.allowance = amt;
-  state.start = today();
-  state.entries = [];
-  $('allow').value = '';
-  disarm();
-  $('allowMsg').textContent = 'New week started.';
-  commit();
+const addReset = confirmable($('add'),
+  () => {
+    if (!(parse('amt') > 0)) { $('msg').textContent = 'Enter an amount greater than 0.'; return false; }
+    if (!state.start) { $('msg').textContent = 'Set your allowance first, below.'; return false; }
+    $('msg').textContent = '';
+    return true;
+  },
+  () => 'Add ' + peso(parse('amt')) + '? Tap again',
+  () => {
+    state.entries.push({ id: Date.now() + Math.random(), amount: parse('amt'), note: $('note').value.trim(), date: today() });
+    $('amt').value = '';
+    $('note').value = '';
+    commit();
+  });
+
+const checkAllow = () => {
+  if (!(parse('allow') > 0)) { $('allowMsg').textContent = 'Enter an amount first.'; return false; }
+  return true;
 };
-$('topUp').onclick = () => {
-  const amt = parse('allow');
-  if (!(amt > 0)) { $('allowMsg').textContent = 'Enter an amount first.'; return; }
-  state.allowance = r2(state.allowance + amt);
-  if (!state.start) state.start = today();
-  $('allow').value = '';
-  $('allowMsg').textContent = 'Added ' + peso(amt) + ' to this week.';
-  commit();
-};
+const newWeekReset = confirmable($('newWeek'), checkAllow,
+  () => state.start ? 'Close this week? Tap again' : 'Start with ' + peso(parse('allow')) + '? Tap again',
+  () => {
+    const amt = parse('allow');
+    if (state.start) state.history.push({ start: state.start, allowance: state.allowance, spent: totalSpent() });
+    state.allowance = amt;
+    state.start = today();
+    state.entries = [];
+    $('allow').value = '';
+    $('allowMsg').textContent = 'New week started.';
+    commit();
+  });
+const topUpReset = confirmable($('topUp'), checkAllow,
+  () => 'Add ' + peso(parse('allow')) + '? Tap again',
+  () => {
+    const amt = parse('allow');
+    state.allowance = r2(state.allowance + amt);
+    if (!state.start) state.start = today();
+    $('allow').value = '';
+    $('allowMsg').textContent = 'Added ' + peso(amt) + ' to this week.';
+    commit();
+  });
+confirmable($('signOut'), null, () => 'Sure? Tap again', () => doSignOut(''));
+
+// If you change a number while a button is waiting for confirmation, cancel it
+['amt', 'note'].forEach(id => $(id).addEventListener('input', addReset));
+$('allow').addEventListener('input', () => { newWeekReset(); topUpReset(); });
 
 /* ---------- Start ---------- */
+setInterval(() => { if (session && today() !== lastDay) render(); }, 60000);
 window.addEventListener('online', () => { if (session) sync(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && session && !dirty) sync(); });
 
