@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Loot</title>
+<title>Ipon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -137,6 +137,12 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
         <h2>Wallets</h2>
         <div id="wlist"></div>
         <p class="hint" id="wHint"></p>
+        <label for="newW">Add a wallet</label>
+        <div class="two" style="grid-template-columns:2fr 1fr">
+          <input id="newW" type="text" maxlength="20" placeholder="e.g. Maya">
+          <button type="button" class="go alt" id="addW" style="margin-top:0">Add</button>
+        </div>
+        <p class="hint" id="wMsg"></p>
       </section>
       <section class="card">
         <div class="seg">
@@ -180,14 +186,14 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 </nav>
 
 <script>
-const APP_NAME = 'Loot';
+const APP_NAME = 'Ipon';
 const SB = 'https://ezykjbhqjuktpgjpdela.supabase.co';
 const PUB = 'sb_publishable_5dJnampk11HjymLr3q63dA_PbGOW_tP';
 const KEY = 'weekly-allowance-v2';
 const SKEY = 'weekly-allowance-session';
 const COLORS = ['#12805C', '#2563EB', '#7C3AED', '#D97706', '#DB2777'];
 
-const defaultWallets = () => [{ id: 'cash', name: 'Cash', base: 0 }, { id: 'gcash', name: 'GCash', base: 0 }, { id: 'gotyme', name: 'GoTyme', base: 0 }];
+const defaultWallets = () => [{ id: 'cash', name: 'Cash', base: 0 }, { id: 'gcash', name: 'GCash', base: 0 }, { id: 'gsave', name: 'GSave', base: 0 }, { id: 'gotyme', name: 'GoTyme', base: 0 }];
 const blank = () => ({ allowance: 0, start: null, entries: [], history: [], wallets: defaultWallets(), moves: [], lastWallet: 'gcash', updatedAt: 0 });
 const hasData = s => !!(s && (s.start || (s.entries && s.entries.length) || (s.history && s.history.length) || (s.moves && s.moves.length) || (s.wallets && s.wallets.some(w => w.base))));
 
@@ -222,6 +228,7 @@ function balanceOf(id) {
   });
   return r2(b);
 }
+const walletUsed = id => state.entries.some(e => e.wallet === id) || state.moves.some(m => m.wallet === id || m.from === id || m.to === id);
 let chosen = state.lastWallet;
 
 /* ---------- Supabase (plain fetch, no library) ---------- */
@@ -451,7 +458,22 @@ function render() {
     const num = document.createElement('div');
     num.className = 'num' + (b < 0 ? ' neg' : '');
     num.textContent = peso(b);
-    row.append(nm, num);
+    const right = document.createElement('div');
+    right.style.textAlign = 'right';
+    right.appendChild(num);
+    if (b === 0 && !w.base && !walletUsed(w.id) && state.wallets.length > 1) {
+      const rm = document.createElement('button');
+      rm.className = 'rm';
+      rm.textContent = 'Remove';
+      confirmable(rm, null, () => 'Sure? Tap again', () => {
+        state.wallets = state.wallets.filter(x => x.id !== w.id);
+        if (chosen === w.id) chosen = state.wallets[0].id;
+        if (state.lastWallet === w.id) state.lastWallet = state.wallets[0].id;
+        commit();
+      });
+      right.appendChild(rm);
+    }
+    row.append(nm, right);
     wl.appendChild(row);
   });
   $('total').textContent = peso(r2(total));
@@ -570,6 +592,23 @@ const topUpReset = confirmable($('topUp'), checkAllow,
   });
 $('allow').addEventListener('input', () => { newWeekReset(); topUpReset(); });
 confirmable($('signOut'), null, () => 'Sure? Tap again', () => doSignOut(''));
+
+const addWReset = confirmable($('addW'),
+  () => {
+    const n = $('newW').value.trim();
+    if (!n) { $('wMsg').textContent = 'Type a wallet name first.'; return false; }
+    if (state.wallets.some(w => w.name.toLowerCase() === n.toLowerCase())) { $('wMsg').textContent = 'You already have that wallet.'; return false; }
+    $('wMsg').textContent = '';
+    return true;
+  },
+  () => 'Add “' + $('newW').value.trim() + '”? Tap again',
+  () => {
+    state.wallets.push({ id: 'w' + Date.now(), name: $('newW').value.trim(), base: 0 });
+    $('newW').value = '';
+    $('wMsg').textContent = 'Added. Use Adjust to set its balance.';
+    commit();
+  });
+$('newW').addEventListener('input', addWReset);
 
 /* Wallets tab: Add money / Move / Adjust */
 let mode = 'add';
