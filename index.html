@@ -101,6 +101,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
         <div class="bar" aria-hidden="true"><i id="fill"></i></div>
         <div class="stats"><span id="spent">Spent: ₱0.00</span><span id="range"></span></div>
         <p class="tip" id="tip"></p>
+        <p class="hint" id="other"></p>
       </section>
 
       <section class="card">
@@ -139,6 +140,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
         <h2>Wallets</h2>
         <div id="wlist"></div>
         <p class="hint" id="wHint"></p>
+        <p class="hint">Wallets marked ✓ make up your weekly budget. Spending from the others (cash, savings) doesn’t reduce “Left this week”, and moving money out of a ✓ wallet into savings counts as setting it aside.</p>
         <label for="newW">Add a wallet</label>
         <div class="two" style="grid-template-columns:2fr 1fr">
           <input id="newW" type="text" maxlength="20" placeholder="e.g. Maya">
@@ -195,12 +197,14 @@ const KEY = 'weekly-allowance-v2';
 const SKEY = 'weekly-allowance-session';
 const COLORS = ['#12805C', '#2563EB', '#7C3AED', '#D97706', '#DB2777'];
 
-const defaultWallets = () => [{ id: 'cash', name: 'Cash', base: 0 }, { id: 'gcash', name: 'GCash', base: 0 }, { id: 'gsave', name: 'GSave', base: 0 }, { id: 'gotyme', name: 'GoTyme', base: 0 }];
+const defaultWallets = () => [{ id: 'cash', name: 'Cash', base: 0, pool: false }, { id: 'gcash', name: 'GCash', base: 0, pool: true }, { id: 'gsave', name: 'GSave', base: 0, pool: false }, { id: 'gotyme', name: 'GoTyme', base: 0, pool: false }];
 const blank = () => ({ allowance: 0, start: null, entries: [], history: [], wallets: defaultWallets(), moves: [], lastWallet: 'gcash', updatedAt: 0 });
 const hasData = s => !!(s && (s.start || (s.entries && s.entries.length) || (s.history && s.history.length) || (s.moves && s.moves.length) || (s.wallets && s.wallets.some(w => w.base))));
 
 let state = blank();
 try { const raw = localStorage.getItem(KEY); if (raw) state = Object.assign(blank(), JSON.parse(raw)); } catch (e) {}
+function normalize() { if (!state.wallets.some(w => 'pool' in w)) state.wallets.forEach(w => { w.pool = w.id === 'gcash'; }); }
+normalize();
 let session = null;
 try { session = JSON.parse(localStorage.getItem(SKEY)); } catch (e) {}
 
@@ -231,6 +235,19 @@ function balanceOf(id) {
   return r2(b);
 }
 const walletUsed = id => state.entries.some(e => e.wallet === id) || state.moves.some(m => m.wallet === id || m.from === id || m.to === id);
+const inPool = id => { const w = state.wallets.find(x => x.id === id); return !w || !!w.pool; };
+const weekFromTs = () => state.weekFrom || (state.start ? toDate(state.start).getTime() : 0);
+function budgetUse() {
+  let spent = 0, aside = 0;
+  state.entries.forEach(e => { if (inPool(e.wallet)) spent += e.amount; });
+  const t0 = weekFromTs();
+  state.moves.forEach(m => {
+    if (m.type !== 'move' || m.id < t0) return;
+    const f = inPool(m.from), t = inPool(m.to);
+    if (f && !t) aside += m.amount; else if (!f && t) aside -= m.amount;
+  });
+  return { spent: r2(spent), aside: r2(aside), other: r2(totalSpent() - spent) };
+}
 let chosen = state.lastWallet;
 
 /* ---------- Supabase (plain fetch, no library) ---------- */
@@ -306,6 +323,7 @@ async function sync() {
     const rT = remote ? (remote.updatedAt || 0) : 0;
     if (remote && rT > (state.updatedAt || 0)) {
       state = Object.assign(blank(), remote);
+      normalize();
       persistLocal();
       render();
     } else if (!remote || dirty || (state.updatedAt || 0) > rT || (hasData(state) && !hasData(remote))) {
@@ -412,7 +430,8 @@ function rowEl(name, sub, amtText, amtClass, remover) {
   return row;
 }
 function render() {
-  const spent = totalSpent();
+  const bu = budgetUse();
+  const spent = r2(bu.spent + bu.aside);
   const left = r2(state.allowance - spent);
   const over = left < 0;
   let tl = new Date().toLocaleDateString('en-PH', { weekday: 'long', month: 'long', day: 'numeric' });
@@ -421,10 +440,11 @@ function render() {
   lastDay = today();
   const noAllow = !!state.start && state.allowance === 0;
   $('lbl').textContent = noAllow ? 'Spent this week' : 'Left this week';
-  $('left').textContent = peso(noAllow ? spent : left);
+  $('left').textContent = peso(noAllow ? totalSpent() : left);
   $('big').classList.toggle('over', over && !noAllow);
   $('big').classList.toggle('plain', noAllow);
-  $('spent').textContent = 'Spent: ' + peso(spent);
+  $('spent').textContent = 'Spent: ' + peso(bu.spent) + (bu.aside ? ' · Set aside: ' + peso(bu.aside) : '');
+  $('other').textContent = bu.other > 0 && !noAllow ? 'Also spent ' + peso(bu.other) + ' from wallets outside your budget (cash, savings).' : '';
   $('fill').style.width = state.allowance > 0 ? Math.min(100, spent / state.allowance * 100) + '%' : '0';
   if (!state.start) {
     $('of').textContent = 'Set your allowance below to begin';
@@ -467,6 +487,13 @@ function render() {
     const right = document.createElement('div');
     right.style.textAlign = 'right';
     right.appendChild(num);
+    const pt = document.createElement('button');
+    pt.className = 'rm';
+    pt.textContent = w.pool ? 'In weekly budget ✓' : 'Not in budget';
+    if (w.pool) pt.style.color = 'var(--ok)';
+    confirmable(pt, null, () => w.pool ? 'Remove from budget?' : 'Add to budget?', () => { w.pool = !w.pool; commit(); });
+    right.appendChild(pt);
+    right.appendChild(document.createElement('br'));
     if (b === 0 && !w.base && !walletUsed(w.id) && state.wallets.length > 1) {
       const rm = document.createElement('button');
       rm.className = 'rm';
@@ -584,10 +611,11 @@ const newWeekReset = confirmable($('newWeek'),
   },
   () => {
     const amt = allowAmt();
-    if (state.start) state.history.push({ start: state.start, allowance: state.allowance, spent: totalSpent() });
+    if (state.start) { const b = budgetUse(); state.history.push({ start: state.start, allowance: state.allowance, spent: r2(b.spent + b.aside) }); }
     state.wallets.forEach(w => { w.base = r2(w.base - state.entries.filter(e => e.wallet === w.id).reduce((s, e) => s + e.amount, 0)); });
     state.allowance = amt;
     state.start = today();
+    state.weekFrom = Date.now();
     state.entries = [];
     receive(amt, 'Weekly allowance', false);
     $('allow').value = '';
@@ -618,7 +646,7 @@ const addWReset = confirmable($('addW'),
   },
   () => 'Add “' + $('newW').value.trim() + '”? Tap again',
   () => {
-    state.wallets.push({ id: 'w' + Date.now(), name: $('newW').value.trim(), base: 0 });
+    state.wallets.push({ id: 'w' + Date.now(), name: $('newW').value.trim(), base: 0, pool: false });
     $('newW').value = '';
     $('wMsg').textContent = 'Added. Use Adjust to set its balance.';
     commit();
@@ -629,9 +657,15 @@ $('newW').addEventListener('input', addWReset);
 let mode = 'add';
 function updPreview() {
   const msg = $('fMsg');
-  if (mode !== 'adj') return;
+  if (mode === 'add') return;
   const amt = parse('fAmt');
   msg.className = 'hint';
+  if (mode === 'move') {
+    if (!(amt > 0)) { msg.textContent = ''; return; }
+    const f = inPool($('fFrom').value), t = inPool($('fTo').value);
+    msg.textContent = f && !t ? 'Counts as setting aside ' + peso(amt) + ' from this week’s budget.' : (!f && t ? 'Adds ' + peso(amt) + ' back to this week’s budget.' : '');
+    return;
+  }
   if (isNaN(amt) || amt < 0) { msg.textContent = ''; return; }
   const bal = balanceOf($('fWallet').value), d = r2(amt - bal);
   msg.textContent = d === 0 ? 'Matches the app ✓' : 'App has ' + peso(bal) + '. Difference: ' + (d > 0 ? '+' : '−') + peso(Math.abs(d));
